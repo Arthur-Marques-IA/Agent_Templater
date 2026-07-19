@@ -1,0 +1,13 @@
+name: template-agent
+description: "Agente de referência que busca na web e responde dúvidas"
+model:
+  provider: google
+  id: gemini-2.5-flash
+instructions_file: prompts/system.md
+tools:
+  - builtin:duckduckgo_search
+memory: true
+expose:
+  sync: true
+  async: false
+  playground: true
