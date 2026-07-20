@@ -14,12 +14,20 @@ def load_agents() -> list[Agent]:
     if not os.path.exists(base_dir):
         return agents
 
+    scan_dirs = []
+    # Pasta raiz (Produção)
     for agent_dir in os.listdir(base_dir):
-        # Ignora pastas de cache ou internas
-        if agent_dir.startswith("_") or agent_dir.startswith("."):
-            continue
+        if not agent_dir.startswith("_") and not agent_dir.startswith("."):
+            scan_dirs.append((os.path.join(base_dir, agent_dir), False))
             
-        full_dir = os.path.join(base_dir, agent_dir)
+    # Pasta de rascunhos (Drafts)
+    generated_dir = os.path.join(base_dir, "_generated")
+    if os.path.exists(generated_dir):
+        for agent_dir in os.listdir(generated_dir):
+            if not agent_dir.startswith("_") and not agent_dir.startswith("."):
+                scan_dirs.append((os.path.join(generated_dir, agent_dir), True))
+
+    for full_dir, is_draft in scan_dirs:
         if not os.path.isdir(full_dir):
             continue
             
@@ -46,6 +54,27 @@ def load_agents() -> list[Agent]:
             for tool in config.tools:
                 if tool == "builtin:duckduckgo_search":
                     agent_tools.append(DuckDuckGoTools())
+                elif tool.startswith("custom:"):
+                    # Ex: custom:tools.scaffold_agent -> agents/<agent_dir>/tools.py -> scaffold_agent
+                    custom_path = tool.replace("custom:", "")
+                    module_name, func_name = custom_path.split(".")
+                    
+                    file_path = os.path.join(full_dir, f"{module_name}.py")
+                    if os.path.exists(file_path):
+                        import importlib.util
+                        spec = importlib.util.spec_from_file_location(module_name, file_path)
+                        if spec and spec.loader:
+                            mod = importlib.util.module_from_spec(spec)
+                            spec.loader.exec_module(mod)
+                            func = getattr(mod, func_name, None)
+                            if func:
+                                agent_tools.append(func)
+                            else:
+                                print(f"Aviso: Função '{func_name}' não encontrada em {file_path}")
+                        else:
+                            print(f"Aviso: Não foi possível carregar o módulo {file_path}")
+                    else:
+                        print(f"Aviso: Arquivo de tool {file_path} não encontrado.")
                     
         # Instanciação do modelo (Gemini apenas na Fase 2)
         if config.model.provider == "google":
@@ -53,6 +82,15 @@ def load_agents() -> list[Agent]:
         else:
             raise ValueError(f"Provider {config.model.provider} não suportado no momento.")
             
+        # Importa InMemoryDb apenas se necessário
+        db = None
+        if config.memory:
+            from agno.db.in_memory import InMemoryDb
+            db = InMemoryDb()
+
+        # Metadados de draft
+        metadata = {"status": "draft"} if is_draft else {"status": "production"}
+
         # Cria o agente final do Agno
         agent = Agent(
             name=config.name,
@@ -60,7 +98,10 @@ def load_agents() -> list[Agent]:
             model=model,
             instructions=instructions,
             tools=agent_tools if agent_tools else None,
-            markdown=True
+            markdown=True,
+            add_history_to_context=config.memory,
+            db=db,
+            metadata=metadata
         )
         
         agents.append(agent)

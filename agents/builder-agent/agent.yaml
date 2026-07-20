@@ -1,0 +1,13 @@
+name: builder-agent
+description: "Fábrica: Cria a estrutura de novos agentes"
+model:
+  provider: google
+  id: gemini-2.5-flash
+instructions_file: prompts/system.md
+tools:
+  - custom:tools.scaffold_agent
+memory: true
+expose:
+  sync: true
+  async: false
+  playground: true
