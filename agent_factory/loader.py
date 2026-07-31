@@ -40,9 +40,86 @@ def instantiate_builtin_tool(tool_id: str):
         elif tool_id == "builtin:file":
             from agno.tools.file import FileTools
             return FileTools()
+        elif tool_id == "builtin:google_search":
+            try:
+                from agno.tools.google import GoogleSearch
+                return GoogleSearch()
+            except ImportError:
+                from agno.tools.duckduckgo import DuckDuckGoTools
+                return DuckDuckGoTools()
+        elif tool_id == "builtin:tavily":
+            from agno.tools.tavily import TavilyTools
+            return TavilyTools()
+        elif tool_id == "builtin:exa":
+            from agno.tools.exa import ExaTools
+            return ExaTools()
+        elif tool_id == "builtin:shell":
+            from agno.tools.shell import ShellTools
+            return ShellTools()
     except Exception as e:
         print(f"Aviso: Não foi possível instanciar ferramenta {tool_id}: {e}")
     return None
+
+def get_model_instance(model_config):
+    if not model_config:
+        from agno.models.google import Gemini
+        return Gemini(id="gemini-2.5-flash")
+        
+    provider = getattr(model_config, "provider", "google") if hasattr(model_config, "provider") else model_config.get("provider", "google")
+    model_id = getattr(model_config, "id", "gemini-2.5-flash") if hasattr(model_config, "id") else model_config.get("id", "gemini-2.5-flash")
+
+    if provider == "google":
+        from agno.models.google import Gemini
+        return Gemini(id=model_id)
+    elif provider == "openai":
+        from agno.models.openai import OpenAIChat
+        return OpenAIChat(id=model_id)
+    elif provider == "anthropic":
+        from agno.models.anthropic import Claude
+        return Claude(id=model_id)
+    elif provider == "groq":
+        from agno.models.groq import Groq
+        return Groq(id=model_id)
+    elif provider == "ollama":
+        from agno.models.ollama import Ollama
+        return Ollama(id=model_id)
+    elif provider == "deepseek":
+        from agno.models.deepseek import DeepSeek
+        return DeepSeek(id=model_id)
+    else:
+        from agno.models.google import Gemini
+        return Gemini(id=model_id)
+
+def load_rag_knowledge(rag_config, agent_dir: str):
+    if not rag_config:
+        return None
+    enabled = getattr(rag_config, "enabled", False) if hasattr(rag_config, "enabled") else rag_config.get("enabled", False)
+    if not enabled:
+        return None
+
+    docs_dir = os.path.join(agent_dir, "documents")
+    if not os.path.exists(docs_dir):
+        os.makedirs(docs_dir, exist_ok=True)
+        return None
+
+    files = [os.path.join(docs_dir, f) for f in os.listdir(docs_dir) if os.path.isfile(os.path.join(docs_dir, f))]
+    if not files:
+        return None
+
+    try:
+        from agno.knowledge.text import TextKnowledgeBase
+        from agno.vectordb.in_memory import InMemoryVectorDb
+        
+        vector_db = InMemoryVectorDb()
+        knowledge_base = TextKnowledgeBase(
+            path=docs_dir,
+            vector_db=vector_db
+        )
+        knowledge_base.load(recreate=True)
+        return knowledge_base
+    except Exception as e:
+        print(f"Aviso ao carregar RAG Knowledge Base ({docs_dir}): {e}")
+        return None
 
 def create_api_tool_function(api_config):
     func_name = api_config.name.replace("-", "_").replace(" ", "_")
@@ -175,31 +252,34 @@ def load_agents() -> list[Agent]:
                 api_func = create_api_tool_function(api_cfg)
                 agent_tools.append(api_func)
                     
-        # Instanciação do modelo Gemini
-        if config.model.provider == "google":
-            model = Gemini(id=config.model.id)
-        else:
-            raise ValueError(f"Provider {config.model.provider} não suportado no momento.")
+        # Instanciação do modelo LLM via provider
+        model = get_model_instance(config.model)
             
         db = None
         if config.memory:
             db = get_memory_db(config.memory_config, full_dir)
 
+        knowledge = load_rag_knowledge(config.rag_config, full_dir)
+
         metadata = {"status": "draft"} if is_draft else {"status": "production"}
         metadata["dir_path"] = full_dir
 
-        agent = Agent(
-            name=config.name,
-            description=config.description,
-            model=model,
-            instructions=instructions,
-            tools=agent_tools if agent_tools else None,
-            markdown=True,
-            add_history_to_context=config.memory,
-            db=db,
-            metadata=metadata
-        )
-        
+        agent_kwargs = {
+            "name": config.name,
+            "description": config.description,
+            "model": model,
+            "instructions": instructions,
+            "tools": agent_tools if agent_tools else None,
+            "markdown": True,
+            "add_history_to_context": config.memory,
+            "db": db,
+            "metadata": metadata
+        }
+        if knowledge:
+            agent_kwargs["knowledge"] = knowledge
+            agent_kwargs["search_knowledge"] = True
+
+        agent = Agent(**agent_kwargs)
         agents.append(agent)
         
     return agents

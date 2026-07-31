@@ -16,7 +16,7 @@
   <!-- Marked.js para renderizar Markdown -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20260731_v4">
 </head>
 <body class="dark-theme">
 
@@ -135,186 +135,492 @@
 
         <!-- ABA 2: EDITOR & CONFIGURAÇÃO -->
         <section class="tab-content" id="tab-editor">
+          <!-- NAVEGAÇÃO POR SUB-ABAS (PROGRESSIVE DISCLOSURE) -->
+          <div class="subtabs-nav">
+            <button type="button" class="subtab-btn active" data-subtab="subtab-general">
+              <i class="fa-solid fa-sliders"></i> Geral & Conhecimento (RAG)
+            </button>
+            <button type="button" class="subtab-btn" data-subtab="subtab-tools">
+              <i class="fa-solid fa-toolbox"></i> Ferramentas & APIs
+            </button>
+            <button type="button" class="subtab-btn" data-subtab="subtab-code">
+              <i class="fa-brands fa-python"></i> Código Python (tools.py)
+            </button>
+          </div>
+
           <div class="editor-scroll">
             <form id="agent-editor-form" onsubmit="event.preventDefault();">
               
-              <!-- CONFIGURAÇÕES GERAIS E MEMÓRIA -->
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="edit-agent-name"><i class="fa-solid fa-signature"></i> Nome Identificador</label>
-                  <input type="text" id="edit-agent-name" placeholder="ex: suporte-bot" required>
+              <!-- SUB-ABA 1: GERAL & CONHECIMENTO (RAG) -->
+              <div class="subtab-content active" id="subtab-general">
+                <div class="subtab-header">
+                  <h3><i class="fa-solid fa-sliders"></i> Configurações Gerais & Memória</h3>
+                  <p>Defina o identificador, escolha o provedor LLM, memória Agno e conecte o módulo de RAG.</p>
                 </div>
 
+                <!-- NOME E DESCRIÇÃO -->
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="edit-agent-name"><i class="fa-solid fa-signature"></i> Nome Identificador</label>
+                    <input type="text" id="edit-agent-name" placeholder="ex: suporte-bot" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="edit-agent-desc"><i class="fa-solid fa-align-left"></i> Descrição Breve</label>
+                    <input type="text" id="edit-agent-desc" placeholder="Objetivo do agente...">
+                  </div>
+                </div>
+
+                <!-- SELEÇÃO DO PROVEDOR E MODELO LLM -->
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="edit-agent-provider"><i class="fa-solid fa-microchip"></i> Provedor do Agente (LLM Provider)</label>
+                    <select id="edit-agent-provider">
+                      <option value="google">Google Gemini</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="anthropic">Anthropic Claude</option>
+                      <option value="groq">Groq</option>
+                      <option value="ollama">Ollama (Local)</option>
+                      <option value="deepseek">DeepSeek</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="edit-agent-model-id"><i class="fa-solid fa-brain"></i> Modelo Específico</label>
+                    <select id="edit-agent-model-id">
+                      <option value="gemini-2.5-flash">Gemini 2.5 Flash (Rápido & Eficiente)</option>
+                      <option value="gemini-2.5-pro">Gemini 2.5 Pro (Raciocínio Avançado)</option>
+                      <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="edit-agent-memory-provider"><i class="fa-solid fa-database"></i> Memória (Agno Storage)</label>
+                    <select id="edit-agent-memory-provider">
+                      <option value="in_memory">InMemoryDb (Memória temporária RAM)</option>
+                      <option value="sqlite">SqliteDb (Persistência local SQLite)</option>
+                      <option value="mem0">Mem0 (Memória Semântica de Longo Prazo)</option>
+                      <option value="postgres">PostgresDb (Banco Relacional PostgreSQL)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- SYSTEM PROMPT COM MODO VISUAL MARKDOWN E EDIÇÃO -->
                 <div class="form-group">
-                  <label for="edit-agent-model"><i class="fa-solid fa-brain"></i> Modelo Gemini</label>
-                  <select id="edit-agent-model">
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Rápido & Eficiente)</option>
-                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (Raciocínio Avançado)</option>
-                  </select>
+                  <div class="label-with-action">
+                    <label><i class="fa-solid fa-file-code"></i> Instruções do Sistema (System Prompt)</label>
+                    <div class="prompt-header-actions">
+                      <button type="button" class="btn-prompt-mode" id="btn-toggle-prompt-mode">
+                        <i class="fa-solid fa-pen-to-square"></i> <span id="prompt-mode-label">Editar Prompt</span>
+                      </button>
+                      <button type="button" class="btn-prompt-ai" id="btn-optimize-prompt">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Copilot
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- MODO VISUAL (MARKDOWN RENDERIZADO) -->
+                  <div class="prompt-preview-card" id="prompt-preview-card" title="Clique para editar o prompt">
+                    <div class="markdown-body" id="prompt-markdown-rendered">
+                      <em>Nenhuma instrução definida. Clique em editar.</em>
+                    </div>
+                  </div>
+
+                  <!-- MODO EDIÇÃO (TEXTAREA RAW) -->
+                  <div class="prompt-editor-raw hidden" id="prompt-editor-raw-container">
+                    <textarea id="edit-agent-prompt" rows="10" placeholder="Digite as instruções e regras do agente em Markdown..."></textarea>
+                    <div class="raw-actions">
+                      <button type="button" class="btn-secondary-sm" id="btn-finish-prompt-edit">
+                        <i class="fa-solid fa-check"></i> Concluir Edição Visual
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- MÓDULO RAG / BASE DE CONHECIMENTO COM TOGGLE PROEMINENTE E REATIVIDADE -->
+                <div class="form-group rag-module-panel" id="rag-module-panel">
+                  <div class="rag-header-row">
+                    <div class="rag-title">
+                      <i class="fa-solid fa-database rag-icon"></i>
+                      <div>
+                        <h3>Módulo de RAG (Base de Conhecimento & Documentos)</h3>
+                        <span>Indexe documentos para pesquisa semântica vetorial no agente</span>
+                      </div>
+                    </div>
+                    <div class="rag-toggle-wrapper">
+                      <span class="rag-toggle-status-badge" id="rag-toggle-status">Desativado</span>
+                      <label class="switch switch-lg">
+                        <input type="checkbox" id="edit-rag-enabled">
+                        <span class="slider round"></span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="rag-body-content" id="rag-body-content">
+                    <div class="form-grid">
+                      <div class="form-group">
+                        <label for="edit-rag-embedder"><i class="fa-solid fa-vector-square"></i> Embedder de Vetores</label>
+                        <select id="edit-rag-embedder">
+                          <option value="google">Google Embeddings (Gemini Embeddings)</option>
+                          <option value="sentence-transformers">SentenceTransformers (Local / HuggingFace)</option>
+                          <option value="openai">OpenAI Embeddings (text-embedding-3)</option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="edit-rag-vector-db"><i class="fa-solid fa-server"></i> Banco de Vetores (Vector DB)</label>
+                        <select id="edit-rag-vector-db">
+                          <option value="in_memory">InMemoryVectorDb (Rápido em RAM)</option>
+                          <option value="lancedb">LanceDB (Persistência Vetorial)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <!-- DROPZONE E LISTA DE DOCUMENTOS -->
+                    <div class="rag-docs-section">
+                      <label><i class="fa-solid fa-paperclip"></i> Documentos Anexados ao Agente</label>
+                      
+                      <div class="drag-upload-zone" id="drag-upload-zone">
+                        <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                        <p>Arraste e solte arquivos aqui (PDF, TXT, MD, CSV) ou <span class="browse-link">clique para selecionar</span></p>
+                        <input type="file" id="rag-file-input" multiple accept=".pdf,.txt,.md,.csv,.json" class="hidden">
+                      </div>
+
+                      <div class="rag-docs-list" id="rag-docs-list">
+                        <p class="empty-docs-text">Nenhum documento anexado ainda.</p>
+                      </div>
+                    </div>
+
+                    <!-- TESTADOR DE BUSCA SEMÂNTICA -->
+                    <div class="rag-test-search-box">
+                      <h4><i class="fa-solid fa-vial-circle-check"></i> Testar Pesquisa Semântica no RAG</h4>
+                      <div class="rag-search-input-row">
+                        <input type="text" id="rag-search-input" placeholder="Digite uma dúvida ou termo para testar a busca no RAG...">
+                        <button type="button" class="btn-secondary-sm" id="btn-test-rag-search">
+                          <i class="fa-solid fa-magnifying-glass"></i> Pesquisar
+                        </button>
+                      </div>
+                      <div class="rag-search-results hidden" id="rag-search-results"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="edit-agent-desc"><i class="fa-solid fa-align-left"></i> Descrição</label>
-                  <input type="text" id="edit-agent-desc" placeholder="Objetivo do agente...">
+              <!-- SUB-ABA 2: FERRAMENTAS & APIS -->
+              <div class="subtab-content" id="subtab-tools">
+                <div class="subtab-header">
+                  <h3><i class="fa-solid fa-toolbox"></i> Marketplace de Ferramentas Nativas & REST APIs</h3>
+                  <p>Habilite integrações nativas do Agno ou conecte APIs externas para seu agente utilizar.</p>
                 </div>
 
-                <!-- SELETOR DE MEMÓRIA (AGNO STORAGE) -->
-                <div class="form-group">
-                  <label for="edit-agent-memory-provider"><i class="fa-solid fa-database"></i> Provedor de Memória (Agno Storage)</label>
-                  <select id="edit-agent-memory-provider">
-                    <option value="in_memory">InMemoryDb (Memória temporária em RAM)</option>
-                    <option value="sqlite">SqliteDb (Persistência local em banco SQLite)</option>
-                    <option value="mem0">Mem0 (Memória Semântica de Longo Prazo)</option>
-                    <option value="postgres">PostgresDb (Banco Relacional PostgreSQL)</option>
-                  </select>
-                </div>
-              </div>
+                <!-- FERRAMENTAS NATIVAS DO AGNO (CATÁLOGO EXPANSÍVEL) -->
+                <div class="form-group native-tools-wrapper">
+                  <div class="label-with-action flex-wrap gap-2">
+                    <label><i class="fa-solid fa-toolbox"></i> Ferramentas Nativas Agno</label>
+                    <div class="tool-search-box">
+                      <i class="fa-solid fa-magnifying-glass"></i>
+                      <input type="text" id="tool-search-input" placeholder="Buscar ferramenta por nome...">
+                    </div>
+                  </div>
 
-              <!-- SYSTEM PROMPT COM MODO VISUAL MARKDOWN E EDIÇÃO -->
-              <div class="form-group">
-                <div class="label-with-action">
-                  <label><i class="fa-solid fa-file-code"></i> Instruções do Sistema (System Prompt)</label>
-                  <div class="prompt-header-actions">
-                    <button type="button" class="btn-prompt-mode" id="btn-toggle-prompt-mode">
-                      <i class="fa-solid fa-pen-to-square"></i> <span id="prompt-mode-label">Editar Prompt</span>
+                  <!-- CHIPS DE FILTRO DE CATEGORIA -->
+                  <div class="tool-category-chips">
+                    <button type="button" class="category-chip active" data-category="all">
+                      <i class="fa-solid fa-layer-group"></i> Todas
                     </button>
-                    <button type="button" class="btn-prompt-ai" id="btn-optimize-prompt">
-                      <i class="fa-solid fa-wand-magic-sparkles"></i> Copilot
+                    <button type="button" class="category-chip" data-category="search">
+                      <i class="fa-solid fa-globe"></i> Web & Busca
+                    </button>
+                    <button type="button" class="category-chip" data-category="data">
+                      <i class="fa-solid fa-book-bookmark"></i> Dados & Ciência
+                    </button>
+                    <button type="button" class="category-chip" data-category="finance">
+                      <i class="fa-solid fa-chart-line"></i> Finanças & Notícias
+                    </button>
+                    <button type="button" class="category-chip" data-category="system">
+                      <i class="fa-solid fa-code"></i> Sistema & Dev
+                    </button>
+                  </div>
+
+                  <div class="tools-grid-catalog" id="native-tools-catalog">
+                    
+                    <div class="tool-checkbox-card" data-category="search">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper search-bg">
+                          <i class="fa-solid fa-magnifying-glass"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:duckduckgo_search">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>DuckDuckGo Search</strong>
+                        <span>Busca web em tempo real e extração de snippets.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="search">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper search-bg">
+                          <i class="fa-brands fa-google"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:google_search">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Google Search</strong>
+                        <span>Resultados de busca oficial do Google.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="search">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper search-bg">
+                          <i class="fa-solid fa-compass"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:tavily">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Tavily Search API</strong>
+                        <span>Busca otimizada especificamente para Agentes de IA.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="search">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper search-bg">
+                          <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:exa">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Exa AI Search</strong>
+                        <span>Busca semântica em código e documentos.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="data">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper data-bg">
+                          <i class="fa-solid fa-calculator"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:calculator">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Calculadora</strong>
+                        <span>Cálculos matemáticos exatos e fórmulas.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="data">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper data-bg">
+                          <i class="fa-brands fa-wikipedia-w"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:wikipedia">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Wikipedia Search</strong>
+                        <span>Consultas enciclopédicas e definições.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="data">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper data-bg">
+                          <i class="fa-solid fa-book-bookmark"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:arxiv">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>ArXiv Papers</strong>
+                        <span>Pesquisa em artigos científicos e teses.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="finance">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper finance-bg">
+                          <i class="fa-solid fa-chart-line"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:yfinance">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Yahoo Finance</strong>
+                        <span>Cotações de ações, ativos e dados de mercado.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="finance">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper finance-bg">
+                          <i class="fa-brands fa-hacker-news"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:hackernews">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>HackerNews</strong>
+                        <span>Principais notícias de tecnologia e startups.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="finance">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper finance-bg">
+                          <i class="fa-solid fa-newspaper"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:newspaper4k">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Newspaper Reader</strong>
+                        <span>Extração de texto limpo e parsing de artigos.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="system">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper system-bg">
+                          <i class="fa-brands fa-python"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:python">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Python REPL</strong>
+                        <span>Execução dinâmica de código Python.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="system">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper system-bg">
+                          <i class="fa-solid fa-folder-open"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:file">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Manipulação de Arquivos</strong>
+                        <span>Leitura e escrita de arquivos locais.</span>
+                      </div>
+                    </div>
+
+                    <div class="tool-checkbox-card" data-category="system">
+                      <div class="tool-card-top">
+                        <div class="tool-icon-wrapper system-bg">
+                          <i class="fa-solid fa-terminal"></i>
+                        </div>
+                        <label class="switch">
+                          <input type="checkbox" class="tool-chk" value="builtin:shell">
+                          <span class="slider round"></span>
+                        </label>
+                      </div>
+                      <div class="tool-card-body">
+                        <strong>Shell CLI Exec</strong>
+                        <span>Execução de comandos bash / terminal.</span>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  <!-- BOTÃO MOSTRAR MAIS (PROGRESSIVE DISCLOSURE) -->
+                  <div class="tools-expand-wrapper" id="tools-expand-wrapper">
+                    <button type="button" class="btn-expand-tools" id="btn-expand-tools">
+                      <i class="fa-solid fa-chevron-down"></i> Mostrar mais ferramentas (<span id="hidden-tools-count">0</span> restantes)
                     </button>
                   </div>
                 </div>
 
-                <!-- MODO VISUAL (MARKDOWN RENDERIZADO) -->
-                <div class="prompt-preview-card" id="prompt-preview-card" title="Clique para editar o prompt">
-                  <div class="markdown-body" id="prompt-markdown-rendered">
-                    <em>Nenhuma instrução definida. Clique em editar.</em>
-                  </div>
-                </div>
-
-                <!-- MODO EDIÇÃO (TEXTAREA RAW) -->
-                <div class="prompt-editor-raw hidden" id="prompt-editor-raw-container">
-                  <textarea id="edit-agent-prompt" rows="12" placeholder="Digite as instruções e regras do agente em Markdown..."></textarea>
-                  <div class="raw-actions">
-                    <button type="button" class="btn-secondary-sm" id="btn-finish-prompt-edit">
-                      <i class="fa-solid fa-check"></i> Concluir Edição Visual
+                <!-- FERRAMENTAS VIA API REST -->
+                <div class="form-group api-tools-wrapper">
+                  <div class="label-with-action">
+                    <label><i class="fa-solid fa-cloud"></i> Ferramentas via API REST Externa</label>
+                    <button type="button" class="btn-prompt-ai" id="btn-add-api-tool">
+                      <i class="fa-solid fa-plus"></i> Adicionar API Tool
                     </button>
                   </div>
+                  <div class="api-tools-list" id="api-tools-list-container">
+                    <p class="empty-tools-text">Nenhuma ferramenta de API REST configurada.</p>
+                  </div>
                 </div>
               </div>
 
-              <!-- FERRAMENTAS NATIVAS DO AGNO (CATÁLOGO MULTI-SELECT) -->
-              <div class="form-group">
-                <label><i class="fa-solid fa-toolbox"></i> Ferramentas Nativas do Framework Agno</label>
-                <div class="tools-grid-catalog">
-                  
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:duckduckgo_search">
-                    <div class="tool-card-body">
-                      <i class="fa-solid fa-magnifying-glass tool-icon"></i>
-                      <strong>DuckDuckGo Search</strong>
-                      <span>Busca web em tempo real</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:calculator">
-                    <div class="tool-card-body">
-                      <i class="fa-solid fa-calculator tool-icon"></i>
-                      <strong>Calculadora</strong>
-                      <span>Operações matemáticas exatas</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:wikipedia">
-                    <div class="tool-card-body">
-                      <i class="fa-brands fa-wikipedia-w tool-icon"></i>
-                      <strong>Wikipedia Search</strong>
-                      <span>Pesquisa enciclopédica</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:arxiv">
-                    <div class="tool-card-body">
-                      <i class="fa-solid fa-book-bookmark tool-icon"></i>
-                      <strong>ArXiv Papers</strong>
-                      <span>Artigos científicos e papers</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:yfinance">
-                    <div class="tool-card-body">
-                      <i class="fa-solid fa-chart-line tool-icon"></i>
-                      <strong>Yahoo Finance</strong>
-                      <span>Cotações e dados de mercado</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:hackernews">
-                    <div class="tool-card-body">
-                      <i class="fa-brands fa-hacker-news tool-icon"></i>
-                      <strong>HackerNews</strong>
-                      <span>Notícias e tendências tech</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:newspaper4k">
-                    <div class="tool-card-body">
-                      <i class="fa-solid fa-newspaper tool-icon"></i>
-                      <strong>Newspaper Reader</strong>
-                      <span>Extração e leitura de artigos</span>
-                    </div>
-                  </label>
-
-                  <label class="tool-checkbox-card">
-                    <input type="checkbox" class="tool-chk" value="builtin:python">
-                    <div class="tool-card-body">
-                      <i class="fa-brands fa-python tool-icon"></i>
-                      <strong>Python REPL</strong>
-                      <span>Execução de código Python</span>
-                    </div>
-                  </label>
-
+              <!-- SUB-ABA 3: CÓDIGO PYTHON (TOOLS.PY) FULL-HEIGHT -->
+              <div class="subtab-content" id="subtab-code">
+                <div class="subtab-header">
+                  <h3><i class="fa-brands fa-python"></i> Editor de Código Python Customizado (`tools.py`)</h3>
+                  <p>Escreva funções Python personalizadas para o agente ou utilize o gerador de código por Inteligência Artificial.</p>
                 </div>
-              </div>
 
-              <!-- FERRAMENTAS VIA API REST -->
-              <div class="form-group">
-                <div class="label-with-action">
-                  <label><i class="fa-solid fa-cloud"></i> Ferramentas via API REST Externa</label>
-                  <button type="button" class="btn-prompt-ai" id="btn-add-api-tool">
-                    <i class="fa-solid fa-plus"></i> Adicionar API Tool
-                  </button>
+                <div class="form-group python-tools-editor-group full-height-editor-group">
+                  <div class="label-with-action flex-wrap gap-2">
+                    <label for="edit-agent-tools-code"><i class="fa-brands fa-python"></i> Arquivo `tools.py`</label>
+                    <div class="python-tool-actions">
+                      <select id="select-tool-template" class="template-select">
+                        <option value="">+ Modelo/Template Pronto</option>
+                        <option value="scraper">Web Scraper (Requests + BeautifulSoup)</option>
+                        <option value="api_fetch">API Fetcher com Tratamento de Erro</option>
+                        <option value="json_proc">Processador de JSON / Dados</option>
+                      </select>
+                      <button type="button" class="btn-prompt-ai btn-ai-tool-gen" id="btn-open-ai-tool-modal">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Escrever Tool com IA
+                      </button>
+                    </div>
+                  </div>
+                  <div class="code-editor-container full-height-editor">
+                    <div class="code-editor-header">
+                      <span><i class="fa-brands fa-python"></i> tools.py</span>
+                      <span class="code-tag">Python 3.12</span>
+                    </div>
+                    <textarea id="edit-agent-tools-code" spellcheck="false" placeholder="# Defina funções Python customizadas aqui:&#10;def buscar_dados(param: str) -> str:&#10;    '''Descrição da ferramenta para o agente.'''&#10;    return f'Resultado: {param}'"></textarea>
+                  </div>
                 </div>
-                <div class="api-tools-list" id="api-tools-list-container">
-                  <p class="empty-tools-text">Nenhuma ferramenta de API REST configurada.</p>
-                </div>
-              </div>
-
-              <!-- CÓDIGO CUSTOMIZADO (TOOLS.PY) -->
-              <div class="form-group">
-                <div class="label-with-action">
-                  <label for="edit-agent-tools-code"><i class="fa-brands fa-python"></i> Ferramentas em Código Python (tools.py)</label>
-                  <span class="code-tag">Python</span>
-                </div>
-                <textarea id="edit-agent-tools-code" rows="6" placeholder="# Defina funções Python customizadas aqui:&#10;def buscar_dados(param: str) -> str:&#10;    '''Descrição da ferramenta para o agente.'''&#10;    return f'Resultado: {param}'"></textarea>
-              </div>
-
-              <!-- BOTÃO SALVAR -->
-              <div class="editor-actions">
-                <button type="button" class="btn-save-agent" id="btn-save-agent">
-                  <i class="fa-solid fa-floppy-disk"></i> Salvar Alterações
-                </button>
-                <span id="save-status-msg" class="status-message"></span>
               </div>
 
             </form>
+          </div>
+
+          <!-- BARRA FIXA DE AÇÃO (STICKY FOOTER) -->
+          <div class="sticky-action-bar">
+            <div class="sticky-status-info">
+              <i class="fa-solid fa-circle-check sticky-status-icon"></i>
+              <span id="save-status-msg" class="status-message">Pronto para salvar</span>
+            </div>
+            <div class="sticky-buttons">
+              <button type="button" class="btn-save-agent" id="btn-save-agent">
+                <i class="fa-solid fa-floppy-disk"></i> Salvar Alterações
+              </button>
+            </div>
           </div>
         </section>
 
@@ -429,31 +735,340 @@ services:
     </aside>
   </div>
 
-  <!-- MODAL DE NOVO AGENTE -->
+  <!-- MODAL DE CRIAÇÃO GUIADA DE NOVO AGENTE (MULTI-STEP WIZARD) -->
   <div class="modal-overlay" id="modal-new-agent">
-    <div class="modal-card">
+    <div class="modal-card modal-wizard-card">
       <div class="modal-header">
-        <h3><i class="fa-solid fa-plus-circle"></i> Criar Novo Agente</h3>
-        <button class="btn-close-modal" id="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="new-agent-name">Nome do Agente (ID)</label>
-          <input type="text" id="new-agent-name" placeholder="ex: suporte-bot" required>
+        <div class="wizard-header-title">
+          <h3><i class="fa-solid fa-layer-group text-cyan"></i> Construitir Novo Agente</h3>
+          <span class="wizard-step-subtitle" id="wizard-step-subtitle">Camada 1 de 5: Perfil & Identificação</span>
         </div>
-        <div class="form-group">
-          <label for="new-agent-desc">Descrição Breve</label>
-          <input type="text" id="new-agent-desc" placeholder="Função do agente...">
+        <button class="btn-close-modal" id="btn-close-modal" aria-label="Fechar modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- BARRA DE SUMÁRIO COMPACTA PARA MOBILE (<768px) -->
+      <div class="wizard-mobile-summary-bar">
+        <span class="mobile-summary-badge" id="mobile-summary-badge"><i class="fa-solid fa-microchip"></i> <span id="mobile-summary-text">Novo Agente (Rascunho)</span></span>
+      </div>
+
+      <!-- STEPPER EM CAMADAS (AGENT STACK LAYERS) -->
+      <div class="wizard-stepper" role="navigation" aria-label="Camadas de montagem do agente">
+        <div class="step-item active" data-step="1" tabindex="0" title="Camada 1: Perfil & Objetivo">
+          <div class="step-circle"><i class="fa-solid fa-user-gear"></i></div>
+          <span class="step-label">1. Identidade</span>
         </div>
-        <div class="form-group">
-          <label for="new-agent-prompt">Instrução Inicial (System Prompt)</label>
-          <textarea id="new-agent-prompt" rows="5" placeholder="Você é um assistente especializado em..."></textarea>
+        <div class="step-line"></div>
+        <div class="step-item" data-step="2" tabindex="0" title="Camada 2: Cérebro LLM & Memória">
+          <div class="step-circle"><i class="fa-solid fa-brain"></i></div>
+          <span class="step-label">2. Cérebro</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" data-step="3" tabindex="0" title="Camada 3: Base Vetorial RAG">
+          <div class="step-circle"><i class="fa-solid fa-database"></i></div>
+          <span class="step-label">3. Conhecimento</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" data-step="4" tabindex="0" title="Camada 4: Capacidades & Ferramentas">
+          <div class="step-circle"><i class="fa-solid fa-plug-zap"></i></div>
+          <span class="step-label">4. Habilidades</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" data-step="5" tabindex="0" title="Camada 5: Diretrizes & Prompt">
+          <div class="step-circle"><i class="fa-solid fa-sliders"></i></div>
+          <span class="step-label">5. Diretrizes</span>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
-        <button class="btn-primary" id="btn-submit-new-agent">Criar Rascunho</button>
+
+      <!-- CORPO DO MODAL (LAYOUT DE 2 COLUNAS: PASSO + LIVE PREVIEW) -->
+      <div class="modal-body wizard-body">
+        
+        <!-- COLUNA ESQUERDA: ETAPAS 1 A 5 -->
+        <div class="wizard-main-column">
+
+          <!-- PASSO 1: IDENTIFICAÇÃO E PRESETS DE PERFIL -->
+          <div class="wizard-step-content active" id="wizard-step-1">
+            <div class="wizard-section-info mb-3">
+              <h4><i class="fa-solid fa-id-card text-cyan"></i> Identificação e Objetivo do Agente</h4>
+              <p>Defina a identidade única e o papel operacional da sua IA.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="wizard-agent-name"><i class="fa-solid fa-tag"></i> Nome Identificador (ID)</label>
+                <input type="text" id="wizard-agent-name" placeholder="ex: suporte-bot, analista-financas" required>
+              </div>
+              <div class="form-group">
+                <label for="wizard-agent-desc"><i class="fa-solid fa-align-left"></i> Descrição Breve</label>
+                <input type="text" id="wizard-agent-desc" placeholder="ex: Responde dúvidas de suporte ao cliente...">
+              </div>
+            </div>
+
+            <label class="preset-label mt-3 mb-2"><i class="fa-solid fa-cubes"></i> Escolha um Modelo de Início Rápido (Preset):</label>
+            <div class="wizard-presets-grid">
+              <div class="wizard-preset-card active" data-preset="general" tabindex="0">
+                <i class="fa-solid fa-robot preset-icon text-cyan"></i>
+                <strong>Assistente Geral</strong>
+                <span>Agente versátil com respostas claras e memória temporária.</span>
+              </div>
+              <div class="wizard-preset-card" data-preset="web_researcher" tabindex="0">
+                <i class="fa-solid fa-globe preset-icon text-cyan"></i>
+                <strong>Pesquisador Web</strong>
+                <span>Equipado com DuckDuckGo & Google Search ativados.</span>
+              </div>
+              <div class="wizard-preset-card" data-preset="rag_expert" tabindex="0">
+                <i class="fa-solid fa-database preset-icon text-cyan"></i>
+                <strong>Especialista RAG</strong>
+                <span>Conectado a bases de documentos (PDF, TXT) para consultas.</span>
+              </div>
+              <div class="wizard-preset-card" data-preset="python_dev" tabindex="0">
+                <i class="fa-brands fa-python preset-icon text-cyan"></i>
+                <strong>Python Dev Agent</strong>
+                <span>Pronto para criar e executar código Python customizado.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASSO 2: INTELIGÊNCIA (LLM PROVIDER & STORAGE) -->
+          <div class="wizard-step-content" id="wizard-step-2">
+            <div class="wizard-section-info mb-3">
+              <h4><i class="fa-solid fa-brain text-cyan"></i> Seleção de Inteligência & Memória</h4>
+              <p>Configure o provedor LLM, modelo neural e mecanismo de contexto.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="wizard-provider"><i class="fa-solid fa-server"></i> Provedor LLM</label>
+                <select id="wizard-provider">
+                  <option value="google">Google Gemini</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic Claude</option>
+                  <option value="groq">Groq</option>
+                  <option value="ollama">Ollama (Local)</option>
+                  <option value="deepseek">DeepSeek</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="wizard-model-id"><i class="fa-solid fa-microchip"></i> Modelo Específico</label>
+                <select id="wizard-model-id">
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Rápido & Eficiente)</option>
+                  <option value="gemini-2.5-pro">Gemini 2.5 Pro (Raciocínio Avançado)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="wizard-memory-provider"><i class="fa-solid fa-hard-drive"></i> Memória (Agno Storage)</label>
+                <select id="wizard-memory-provider">
+                  <option value="in_memory">InMemoryDb (Memória RAM Temporária)</option>
+                  <option value="sqlite">SqliteDb (Persistência SQLite)</option>
+                  <option value="mem0">Mem0 (Memória Semântica)</option>
+                  <option value="postgres">PostgresDb (PostgreSQL)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASSO 3: MÓDULO RAG / BASE DE CONHECIMENTO -->
+          <div class="wizard-step-content" id="wizard-step-3">
+            <div class="wizard-section-info mb-3">
+              <h4><i class="fa-solid fa-database text-cyan"></i> Conectar Base de Conhecimento RAG</h4>
+              <p>Indexe documentos para pesquisa semântica durante as conversas.</p>
+            </div>
+
+            <div class="rag-enable-card">
+              <div class="rag-enable-info">
+                <i class="fa-solid fa-database rag-icon text-cyan"></i>
+                <div>
+                  <strong>Ativar Módulo RAG para este Agente?</strong>
+                  <span>Permite anexar PDFs, TXT, MD e CSV no futuro.</span>
+                </div>
+              </div>
+              <label class="switch switch-lg">
+                <input type="checkbox" id="wizard-rag-enabled">
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <div class="wizard-rag-options mt-3 hidden" id="wizard-rag-options-box">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="wizard-rag-embedder"><i class="fa-solid fa-vector-square"></i> Embedder de Vetores</label>
+                  <select id="wizard-rag-embedder">
+                    <option value="google">Google Embeddings (Gemini)</option>
+                    <option value="sentence-transformers">SentenceTransformers (Local / HF)</option>
+                    <option value="openai">OpenAI Embeddings (text-embedding-3)</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="wizard-rag-vector-db"><i class="fa-solid fa-server"></i> Banco de Vetores (Vector DB)</label>
+                  <select id="wizard-rag-vector-db">
+                    <option value="in_memory">InMemoryVectorDb (RAM)</option>
+                    <option value="lancedb">LanceDB (Persistência Vetorial)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASSO 4: SELEÇÃO RÁPIDA DE FERRAMENTAS NATIVAS -->
+          <div class="wizard-step-content" id="wizard-step-4">
+            <div class="wizard-section-info mb-3">
+              <h4><i class="fa-solid fa-plug-zap text-cyan"></i> Habilitar Capacidades & Ferramentas</h4>
+              <p>Selecione quais integrações o agente poderá utilizar dinamicamente.</p>
+            </div>
+
+            <div class="wizard-tools-grid">
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:duckduckgo_search">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper search-bg"><i class="fa-solid fa-magnifying-glass"></i></div>
+                  <div>
+                    <strong>DuckDuckGo Search</strong>
+                    <span>Busca web em tempo real</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:google_search">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper search-bg"><i class="fa-brands fa-google"></i></div>
+                  <div>
+                    <strong>Google Search</strong>
+                    <span>Busca oficial Google</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:calculator">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper data-bg"><i class="fa-solid fa-calculator"></i></div>
+                  <div>
+                    <strong>Calculadora</strong>
+                    <span>Cálculos exatos e equações</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:wikipedia">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper data-bg"><i class="fa-brands fa-wikipedia-w"></i></div>
+                  <div>
+                    <strong>Wikipedia</strong>
+                    <span>Consultas enciclopédicas</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:yfinance">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper finance-bg"><i class="fa-solid fa-chart-line"></i></div>
+                  <div>
+                    <strong>Yahoo Finance</strong>
+                    <span>Cotações e mercado</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="wizard-tool-toggle-card" tabindex="0">
+                <input type="checkbox" class="wizard-tool-chk" value="builtin:python">
+                <div class="wizard-tool-content">
+                  <div class="tool-icon-wrapper system-bg"><i class="fa-brands fa-python"></i></div>
+                  <div>
+                    <strong>Python REPL</strong>
+                    <span>Execução dinâmica de código</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- PASSO 5: INSTRUÇÕES & SYSTEM PROMPT -->
+          <div class="wizard-step-content" id="wizard-step-5">
+            <div class="wizard-section-info mb-3">
+              <div class="flex-between">
+                <h4><i class="fa-solid fa-sliders text-cyan"></i> Instruções do Sistema (System Prompt)</h4>
+                <button type="button" class="btn-prompt-ai" id="btn-wizard-ai-prompt">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Sugerir por IA
+                </button>
+              </div>
+              <p>Defina as regras, personalidade e limites do agente.</p>
+            </div>
+
+            <div class="form-group">
+              <textarea id="wizard-agent-prompt" rows="8" placeholder="Digite as instruções do sistema..."></textarea>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- COLUNA DIREITA: LIVE AGENT ASSEMBLY PREVIEW -->
+        <aside class="wizard-preview-column" aria-label="Painel de Montagem Viva do Agente">
+          <div class="live-assembly-card">
+            <div class="live-assembly-header">
+              <span class="live-status-pulse"></span>
+              <span>LIVE ASSEMBLY</span>
+            </div>
+            
+            <div class="live-agent-avatar">
+              <i class="fa-solid fa-robot"></i>
+            </div>
+
+            <div class="live-agent-title">
+              <strong id="preview-agent-name">novo-agente</strong>
+              <span id="preview-agent-preset">Preset: Assistente Geral</span>
+            </div>
+
+            <div class="live-specs-stack">
+              <div class="spec-row">
+                <span class="spec-label"><i class="fa-solid fa-brain"></i> Modelo:</span>
+                <span class="spec-value" id="preview-agent-model">GEMINI (gemini-2.5-flash)</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label"><i class="fa-solid fa-hard-drive"></i> Storage:</span>
+                <span class="spec-value" id="preview-agent-memory">InMemoryRAM</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label"><i class="fa-solid fa-database"></i> RAG Base:</span>
+                <span class="spec-value" id="preview-agent-rag">Desativado</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label"><i class="fa-solid fa-plug-zap"></i> Ferramentas:</span>
+                <span class="spec-value" id="preview-agent-tools">0 ativadas</span>
+              </div>
+            </div>
+
+            <div class="live-assembly-footer">
+              <div class="layer-progress-bar">
+                <div class="layer-progress-fill" id="preview-layer-progress" style="width: 20%;"></div>
+              </div>
+              <span class="layer-count-text" id="preview-layer-text">Camada 1/5 Concluída</span>
+            </div>
+          </div>
+        </aside>
+
       </div>
+
+      <!-- RODAPÉ DE NAVEGAÇÃO DO WIZARD -->
+      <div class="modal-footer wizard-footer">
+        <button type="button" class="btn-secondary" id="btn-wizard-prev" style="display: none;">
+          <i class="fa-solid fa-arrow-left"></i> Anterior
+        </button>
+        <div class="wizard-footer-right">
+          <button type="button" class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
+          <button type="button" class="btn-primary" id="btn-wizard-next">
+            Próximo Passo <i class="fa-solid fa-arrow-right"></i>
+          </button>
+          <button type="button" class="btn-primary btn-success-glow hidden" id="btn-wizard-submit">
+            <i class="fa-solid fa-circle-check"></i> Criar Agente & Abrir Studio
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -524,8 +1139,35 @@ services:
         <button class="btn-primary" id="btn-save-env-modal">Salvar .env</button>
       </div>
     </div>
+  <!-- MODAL DE CRIAR TOOL PYTHON COM IA -->
+  <div class="modal-overlay" id="modal-ai-tool">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Escrever Ferramenta Python com IA</h3>
+        <button class="btn-close-modal" id="btn-close-ai-tool-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="ai-tool-prompt">Descreva a função Python que deseja gerar</label>
+          <textarea id="ai-tool-prompt" rows="3" placeholder="ex: Criar uma função que busca cotações de criptomoedas via API pública do CoinGecko e retorna o preço em USD."></textarea>
+        </div>
+        <div class="ai-tool-result-box hidden" id="ai-tool-result-box">
+          <label>Código Gerado pela IA:</label>
+          <pre><code id="ai-tool-generated-code"># Código será exibido aqui</code></pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btn-cancel-ai-tool-modal">Cancelar</button>
+        <button class="btn-prompt-ai" id="btn-generate-ai-tool-submit">
+          <i class="fa-solid fa-bolt"></i> Gerar com IA
+        </button>
+        <button class="btn-primary hidden" id="btn-apply-ai-tool-code">
+          <i class="fa-solid fa-check"></i> Inserir no Editor
+        </button>
+      </div>
+    </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20260731_v4"></script>
 </body>
 </html>

@@ -12,6 +12,40 @@ def create_agent_zip(agent_name: str) -> bytes:
     config = details["config"]
     prompt = details["prompt"]
     tools_code = details["tools_code"]
+    dir_path = details.get("dir_path", "")
+
+    model_config = config.get("model", {})
+    provider = model_config.get("provider", "google")
+    model_id = model_config.get("id", "gemini-2.5-flash")
+
+    rag_config = config.get("rag_config", {})
+    rag_enabled = rag_config.get("enabled", False)
+
+    # Determinar importação e instanciação do modelo LLM
+    if provider == "openai":
+        model_import = "from agno.models.openai import OpenAIChat"
+        model_inst = f"OpenAIChat(id='{model_id}')"
+        env_key_name = "OPENAI_API_KEY"
+    elif provider == "anthropic":
+        model_import = "from agno.models.anthropic import Claude"
+        model_inst = f"Claude(id='{model_id}')"
+        env_key_name = "ANTHROPIC_API_KEY"
+    elif provider == "groq":
+        model_import = "from agno.models.groq import Groq"
+        model_inst = f"Groq(id='{model_id}')"
+        env_key_name = "GROQ_API_KEY"
+    elif provider == "ollama":
+        model_import = "from agno.models.ollama import Ollama"
+        model_inst = f"Ollama(id='{model_id}')"
+        env_key_name = "OLLAMA_HOST"
+    elif provider == "deepseek":
+        model_import = "from agno.models.deepseek import DeepSeek"
+        model_inst = f"DeepSeek(id='{model_id}')"
+        env_key_name = "DEEPSEEK_API_KEY"
+    else:
+        model_import = "from agno.models.google import Gemini"
+        model_inst = f"Gemini(id='{model_id}')"
+        env_key_name = "GOOGLE_API_KEY"
 
     zip_buffer = io.BytesIO()
     
@@ -24,7 +58,34 @@ def create_agent_zip(agent_name: str) -> bytes:
         
         if tools_code and tools_code.strip():
             zip_file.writestr("tools.py", tools_code)
-            
+
+        # Empacotar documentos RAG se existirem
+        if dir_path:
+            docs_dir = os.path.join(dir_path, "documents")
+            if os.path.exists(docs_dir):
+                for doc_file in os.listdir(docs_dir):
+                    full_doc_path = os.path.join(docs_dir, doc_file)
+                    if os.path.isfile(full_doc_path):
+                        with open(full_doc_path, "rb") as df:
+                            zip_file.writestr(f"documents/{doc_file}", df.read())
+
+        rag_code_snippet = ""
+        rag_agent_arg = ""
+        if rag_enabled:
+            rag_code_snippet = """
+from agno.knowledge.text import TextKnowledgeBase
+from agno.vectordb.in_memory import InMemoryVectorDb
+
+knowledge = None
+if os.path.exists("documents"):
+    try:
+        knowledge = TextKnowledgeBase(path="documents", vector_db=InMemoryVectorDb())
+        knowledge.load(recreate=True)
+    except Exception as e:
+        print(f"Erro ao carregar RAG Knowledge Base: {e}")
+"""
+            rag_agent_arg = ",\n    knowledge=knowledge,\n    search_knowledge=True"
+
         standalone_main = f'''import os
 import yaml
 import urllib.request
@@ -33,7 +94,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from agno.agent import Agent
-from agno.models.google import Gemini
+{model_import}
 
 load_dotenv()
 
@@ -65,6 +126,18 @@ for tool_name in config_data.get("tools", []):
     elif tool_name == "builtin:yfinance":
         from agno.tools.yfinance import YFinanceTools
         tools.append(YFinanceTools())
+    elif tool_name == "builtin:hackernews":
+        from agno.tools.hackernews import HackerNewsTools
+        tools.append(HackerNewsTools())
+    elif tool_name == "builtin:newspaper4k":
+        from agno.tools.newspaper4k import Newspaper4kTools
+        tools.append(Newspaper4kTools())
+    elif tool_name == "builtin:python":
+        from agno.tools.python import PythonTools
+        tools.append(PythonTools())
+    elif tool_name == "builtin:file":
+        from agno.tools.file import FileTools
+        tools.append(FileTools())
     elif tool_name.startswith("custom:"):
         if os.path.exists("tools.py"):
             import importlib.util
@@ -82,8 +155,10 @@ for api_tool in config_data.get("api_tools", []):
         def api_fn(**kwargs):
             param = cfg.get("param_name", "query")
             val = kwargs.get(param, "")
-            url = cfg.get("url", "").replace(f"{{{param}}}", urllib.parse.quote(str(val)))
-            req = urllib.request.Request(url, headers=cfg.get("headers", {{}}), method=cfg.get("method", "GET"))
+            target_url = cfg.get("url", "")
+            p_placeholder = "{" + param + "}"
+            target_url = target_url.replace(p_placeholder, urllib.parse.quote(str(val)))
+            req = urllib.request.Request(target_url, headers=cfg.get("headers", {{}}), method=cfg.get("method", "GET"))
             try:
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     return resp.read().decode('utf-8')[:2500]
@@ -94,7 +169,9 @@ for api_tool in config_data.get("api_tools", []):
         return api_fn
     tools.append(make_api_fn(api_tool))
 
-model = Gemini(id=config_data.get("model", {{}}).get("id", "gemini-2.5-flash"))
+{rag_code_snippet}
+
+model = {model_inst}
 agent = Agent(
     name=config_data.get("name", "{agent_name}"),
     description=config_data.get("description", ""),
@@ -102,7 +179,7 @@ agent = Agent(
     instructions=instructions,
     tools=tools if tools else None,
     markdown=True,
-    add_history_to_context=config_data.get("memory", True)
+    add_history_to_context=config_data.get("memory", True){rag_agent_arg}
 )
 
 class ChatRequest(BaseModel):
@@ -126,26 +203,27 @@ if __name__ == "__main__":
         zip_file.writestr("main.py", standalone_main)
 
         pure_agno_code = f'''# Script Python Autônomo com Agno Nativo
+import os
 from dotenv import load_dotenv
 from agno.agent import Agent
-from agno.models.google import Gemini
-from agno.tools.duckduckgo import DuckDuckGoTools
+{model_import}
 
 load_dotenv()
 
 system_instructions = """{prompt.replace('"', '\\"')}"""
 
+{rag_code_snippet}
+
 agent = Agent(
     name="{config.get('name', agent_name)}",
     description="{config.get('description', '')}",
-    model=Gemini(id="{config.get('model', {}).get('id', 'gemini-2.5-flash')}"),
+    model={model_inst},
     instructions=system_instructions,
-    tools=[DuckDuckGoTools()],
-    markdown=True
+    markdown=True{rag_agent_arg}
 )
 
 if __name__ == "__main__":
-    print("Iniciando chat com o agente...")
+    print("Iniciando chat interativo com o agente '{agent_name}'...")
     agent.cli_app()
 '''
         zip_file.writestr("pure_agno_agent.py", pure_agno_code)
@@ -173,28 +251,37 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - GOOGLE_API_KEY=${{GOOGLE_API_KEY}}
+      - {env_key_name}=${{{env_key_name}}}
     restart: unless-stopped
 '''
         zip_file.writestr("docker-compose.yml", docker_compose_content)
 
-        requirements_content = '''agno>=2.7.4
-fastapi>=0.139.2
-uvicorn>=0.51.0
-google-genai>=2.12.1
-pydantic>=2.13.4
-python-dotenv>=1.2.2
-pyyaml>=6.0.3
-duckduckgo-search<7
-yfinance
-wikipedia
-'''
-        zip_file.writestr("requirements.txt", requirements_content)
-        zip_file.writestr(".env.example", "GOOGLE_API_KEY=sua_chave_gemini_aqui\n")
+        reqs = ["agno>=2.7.4", "fastapi>=0.139.2", "uvicorn>=0.51.0", "pydantic>=2.13.4", "python-dotenv>=1.2.2", "pyyaml>=6.0.3"]
+        if provider == "google":
+            reqs.append("google-genai>=2.12.1")
+        elif provider == "openai":
+            reqs.append("openai")
+        elif provider == "anthropic":
+            reqs.append("anthropic")
+        elif provider == "groq":
+            reqs.append("groq")
+        elif provider == "deepseek":
+            reqs.append("openai")
+            
+        if rag_enabled:
+            reqs.extend(["lancedb", "sentence-transformers", "pypdf"])
+
+        reqs.extend(["duckduckgo-search<7", "yfinance", "wikipedia"])
+        
+        zip_file.writestr("requirements.txt", "\n".join(reqs) + "\n")
+        zip_file.writestr(".env.example", f"{env_key_name}=sua_chave_aqui\n")
 
         readme_content = f'''# Microsserviço Agente: {agent_name}
 
 {config.get("description", "")}
+
+Provedor LLM: {provider.upper()} ({model_id})
+RAG (Base de Conhecimento): {"Ativado" if rag_enabled else "Desativado"}
 
 ## Como Rodar Localmente
 
@@ -204,7 +291,7 @@ wikipedia
    ```
 2. Configure a variável no `.env`:
    ```env
-   GOOGLE_API_KEY=sua_chave_gemini_aqui
+   {env_key_name}=sua_chave_aqui
    ```
 3. Execute o servidor API:
    ```bash

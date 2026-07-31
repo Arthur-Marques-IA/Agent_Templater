@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Literal, Dict, Any
 
 class ModelConfig(BaseModel):
-    provider: Literal["google"] = "google"
+    provider: Literal["google", "openai", "anthropic", "groq", "ollama", "deepseek"] = "google"
     id: str = "gemini-2.5-flash"
     temperature: Optional[float] = 0.7
 
@@ -25,6 +25,13 @@ class MemoryConfig(BaseModel):
     connection_string: Optional[str] = None
     api_key: Optional[str] = None
 
+class RagConfig(BaseModel):
+    enabled: bool = False
+    embedder: str = "google"
+    vector_db: str = "in_memory"
+    top_k: int = 3
+    documents: Optional[List[str]] = Field(default_factory=list)
+
 class AgentConfig(BaseModel):
     name: str
     description: str
@@ -34,4 +41,6 @@ class AgentConfig(BaseModel):
     api_tools: Optional[List[ApiToolConfig]] = Field(default_factory=list)
     memory: bool = True
     memory_config: Optional[MemoryConfig] = Field(default_factory=MemoryConfig)
+    rag_config: Optional[RagConfig] = Field(default_factory=RagConfig)
     expose: Optional[ExposeConfig] = Field(default_factory=ExposeConfig)
+
