@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Templater - Studio de Agentes de IA</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Marked.js para renderizar Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+
+  <div class="app-layout">
+    <!-- BARRA LATERAL ESQUERDA -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon"><i class="fa-solid fa-robot"></i></div>
+          <div class="brand-text">
+            <h2>Agent Templater</h2>
+            <span>Studio & Abstração de IA</span>
+          </div>
+        </div>
+        <button class="btn-new-agent" id="btn-new-agent" title="Criar Novo Agente">
+          <i class="fa-solid fa-plus"></i> Novo Agente
+        </button>
+      </div>
+
+      <div class="sidebar-search">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" id="search-agents-input" placeholder="Buscar agente...">
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="agents-section">
+          <div class="section-title">
+            <span>PRODUÇÃO</span>
+            <span class="count-badge" id="prod-count">0</span>
+          </div>
+          <div class="agents-list" id="prod-agents-list"></div>
+        </div>
+
+        <div class="agents-section">
+          <div class="section-title">
+            <span>RASCUNHOS (DRAFTS)</span>
+            <span class="count-badge draft-badge-count" id="draft-count">0</span>
+          </div>
+          <div class="agents-list" id="draft-agents-list"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn-env-manager" id="btn-open-env-modal" title="Configurar chaves no .env">
+          <i class="fa-solid fa-key"></i>
+          <span>Variáveis (.env)</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="main-workspace">
+      <!-- HEADER DO AGENTE -->
+      <header class="workspace-header" id="workspace-header">
+        <div class="header-agent-info">
+          <div class="agent-title-row">
+            <h1 id="active-agent-name">Carregando...</h1>
+            <span class="status-pill" id="active-agent-status">--</span>
+            <span class="model-pill" id="active-agent-model">--</span>
+            <span class="memory-pill" id="active-agent-memory-type"><i class="fa-solid fa-database"></i> RAM</span>
+          </div>
+          <p id="active-agent-desc" class="agent-description">Selecione um agente para configurar ou testar.</p>
+        </div>
+
+        <div class="header-actions">
+          <button class="btn-action btn-copilot-header" id="btn-header-copilot">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Copilot
+          </button>
+          <button class="btn-action btn-promote" id="btn-promote-agent" title="Promover rascunho para produção">
+            <i class="fa-solid fa-circle-check"></i> Promover
+          </button>
+          <button class="btn-action btn-delete" id="btn-delete-agent" title="Excluir agente">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- BARRA DE ABAS -->
+      <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="tab-sandbox">
+          <i class="fa-solid fa-comments"></i> Sandbox de Teste
+        </button>
+        <button class="tab-btn" data-tab="tab-editor">
+          <i class="fa-solid fa-sliders"></i> Editor & Configuração
+        </button>
+        <button class="tab-btn" data-tab="tab-export">
+          <i class="fa-solid fa-box-archive"></i> Exportar & Deploy
+        </button>
+      </nav>
+
+      <!-- CONTEÚDO DAS ABAS -->
+      <div class="tab-content-container">
+
+        <!-- ABA 1: SANDBOX DE TESTE -->
+        <section class="tab-content active" id="tab-sandbox">
+          <div class="chat-wrapper">
+            <div class="chat-messages" id="chat-messages">
+              <div class="welcome-message">
+                <i class="fa-solid fa-comments-dollar welcome-icon"></i>
+                <h3>Sandbox Interativo</h3>
+                <p>Envie uma mensagem abaixo para testar este agente em tempo real.</p>
+              </div>
+            </div>
+
+            <div class="chat-input-bar">
+              <button class="btn-chat-tool" id="btn-clear-chat" title="Limpar conversa">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+              <textarea id="chat-input" placeholder="Digite sua mensagem..." rows="1"></textarea>
+              <button class="btn-send-chat" id="btn-send-chat" title="Enviar">
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA 2: EDITOR & CONFIGURAÇÃO -->
+        <section class="tab-content" id="tab-editor">
+          <div class="editor-scroll">
+            <form id="agent-editor-form" onsubmit="event.preventDefault();">
+              
+              <!-- CONFIGURAÇÕES GERAIS E MEMÓRIA -->
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="edit-agent-name"><i class="fa-solid fa-signature"></i> Nome Identificador</label>
+                  <input type="text" id="edit-agent-name" placeholder="ex: suporte-bot" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="edit-agent-model"><i class="fa-solid fa-brain"></i> Modelo Gemini</label>
+                  <select id="edit-agent-model">
+                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Rápido & Eficiente)</option>
+                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (Raciocínio Avançado)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="edit-agent-desc"><i class="fa-solid fa-align-left"></i> Descrição</label>
+                  <input type="text" id="edit-agent-desc" placeholder="Objetivo do agente...">
+                </div>
+
+                <!-- SELETOR DE MEMÓRIA (AGNO STORAGE) -->
+                <div class="form-group">
+                  <label for="edit-agent-memory-provider"><i class="fa-solid fa-database"></i> Provedor de Memória (Agno Storage)</label>
+                  <select id="edit-agent-memory-provider">
+                    <option value="in_memory">InMemoryDb (Memória temporária em RAM)</option>
+                    <option value="sqlite">SqliteDb (Persistência local em banco SQLite)</option>
+                    <option value="mem0">Mem0 (Memória Semântica de Longo Prazo)</option>
+                    <option value="postgres">PostgresDb (Banco Relacional PostgreSQL)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- SYSTEM PROMPT COM MODO VISUAL MARKDOWN E EDIÇÃO -->
+              <div class="form-group">
+                <div class="label-with-action">
+                  <label><i class="fa-solid fa-file-code"></i> Instruções do Sistema (System Prompt)</label>
+                  <div class="prompt-header-actions">
+                    <button type="button" class="btn-prompt-mode" id="btn-toggle-prompt-mode">
+                      <i class="fa-solid fa-pen-to-square"></i> <span id="prompt-mode-label">Editar Prompt</span>
+                    </button>
+                    <button type="button" class="btn-prompt-ai" id="btn-optimize-prompt">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i> Copilot
+                    </button>
+                  </div>
+                </div>
+
+                <!-- MODO VISUAL (MARKDOWN RENDERIZADO) -->
+                <div class="prompt-preview-card" id="prompt-preview-card" title="Clique para editar o prompt">
+                  <div class="markdown-body" id="prompt-markdown-rendered">
+                    <em>Nenhuma instrução definida. Clique em editar.</em>
+                  </div>
+                </div>
+
+                <!-- MODO EDIÇÃO (TEXTAREA RAW) -->
+                <div class="prompt-editor-raw hidden" id="prompt-editor-raw-container">
+                  <textarea id="edit-agent-prompt" rows="12" placeholder="Digite as instruções e regras do agente em Markdown..."></textarea>
+                  <div class="raw-actions">
+                    <button type="button" class="btn-secondary-sm" id="btn-finish-prompt-edit">
+                      <i class="fa-solid fa-check"></i> Concluir Edição Visual
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- FERRAMENTAS NATIVAS DO AGNO (CATÁLOGO MULTI-SELECT) -->
+              <div class="form-group">
+                <label><i class="fa-solid fa-toolbox"></i> Ferramentas Nativas do Framework Agno</label>
+                <div class="tools-grid-catalog">
+                  
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:duckduckgo_search">
+                    <div class="tool-card-body">
+                      <i class="fa-solid fa-magnifying-glass tool-icon"></i>
+                      <strong>DuckDuckGo Search</strong>
+                      <span>Busca web em tempo real</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:calculator">
+                    <div class="tool-card-body">
+                      <i class="fa-solid fa-calculator tool-icon"></i>
+                      <strong>Calculadora</strong>
+                      <span>Operações matemáticas exatas</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:wikipedia">
+                    <div class="tool-card-body">
+                      <i class="fa-brands fa-wikipedia-w tool-icon"></i>
+                      <strong>Wikipedia Search</strong>
+                      <span>Pesquisa enciclopédica</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:arxiv">
+                    <div class="tool-card-body">
+                      <i class="fa-solid fa-book-bookmark tool-icon"></i>
+                      <strong>ArXiv Papers</strong>
+                      <span>Artigos científicos e papers</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:yfinance">
+                    <div class="tool-card-body">
+                      <i class="fa-solid fa-chart-line tool-icon"></i>
+                      <strong>Yahoo Finance</strong>
+                      <span>Cotações e dados de mercado</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:hackernews">
+                    <div class="tool-card-body">
+                      <i class="fa-brands fa-hacker-news tool-icon"></i>
+                      <strong>HackerNews</strong>
+                      <span>Notícias e tendências tech</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:newspaper4k">
+                    <div class="tool-card-body">
+                      <i class="fa-solid fa-newspaper tool-icon"></i>
+                      <strong>Newspaper Reader</strong>
+                      <span>Extração e leitura de artigos</span>
+                    </div>
+                  </label>
+
+                  <label class="tool-checkbox-card">
+                    <input type="checkbox" class="tool-chk" value="builtin:python">
+                    <div class="tool-card-body">
+                      <i class="fa-brands fa-python tool-icon"></i>
+                      <strong>Python REPL</strong>
+                      <span>Execução de código Python</span>
+                    </div>
+                  </label>
+
+                </div>
+              </div>
+
+              <!-- FERRAMENTAS VIA API REST -->
+              <div class="form-group">
+                <div class="label-with-action">
+                  <label><i class="fa-solid fa-cloud"></i> Ferramentas via API REST Externa</label>
+                  <button type="button" class="btn-prompt-ai" id="btn-add-api-tool">
+                    <i class="fa-solid fa-plus"></i> Adicionar API Tool
+                  </button>
+                </div>
+                <div class="api-tools-list" id="api-tools-list-container">
+                  <p class="empty-tools-text">Nenhuma ferramenta de API REST configurada.</p>
+                </div>
+              </div>
+
+              <!-- CÓDIGO CUSTOMIZADO (TOOLS.PY) -->
+              <div class="form-group">
+                <div class="label-with-action">
+                  <label for="edit-agent-tools-code"><i class="fa-brands fa-python"></i> Ferramentas em Código Python (tools.py)</label>
+                  <span class="code-tag">Python</span>
+                </div>
+                <textarea id="edit-agent-tools-code" rows="6" placeholder="# Defina funções Python customizadas aqui:&#10;def buscar_dados(param: str) -> str:&#10;    '''Descrição da ferramenta para o agente.'''&#10;    return f'Resultado: {param}'"></textarea>
+              </div>
+
+              <!-- BOTÃO SALVAR -->
+              <div class="editor-actions">
+                <button type="button" class="btn-save-agent" id="btn-save-agent">
+                  <i class="fa-solid fa-floppy-disk"></i> Salvar Alterações
+                </button>
+                <span id="save-status-msg" class="status-message"></span>
+              </div>
+
+            </form>
+          </div>
+        </section>
+
+        <!-- ABA 3: EXPORTAR & DEPLOY -->
+        <section class="tab-content" id="tab-export">
+          <div class="export-container">
+            <div class="export-banner">
+              <div class="export-banner-icon">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+              </div>
+              <div class="export-banner-text">
+                <h2>Exportação Autônoma em 1-Clique</h2>
+                <p>Baixe este agente como um microsserviço FastAPI autônomo ou em código Agno Python puro.</p>
+              </div>
+              <button class="btn-download-zip" id="btn-download-zip">
+                <i class="fa-solid fa-file-zipper"></i> Baixar Pacote ZIP
+              </button>
+            </div>
+
+            <div class="export-previews">
+              <div class="preview-tabs">
+                <button class="preview-tab-btn active" data-preview="preview-curl">cURL</button>
+                <button class="preview-tab-btn" data-preview="preview-pure-agno">Agno Python Puro</button>
+                <button class="preview-tab-btn" data-preview="preview-docker">Dockerfile</button>
+                <button class="preview-tab-btn" data-preview="preview-compose">docker-compose.yml</button>
+              </div>
+
+              <div class="preview-body">
+                <div class="preview-code-block active" id="preview-curl">
+                  <div class="code-header">
+                    <span>Exemplo de Requisição cURL</span>
+                    <button class="btn-copy-code" data-target="code-curl-text"><i class="fa-regular fa-copy"></i> Copiar</button>
+                  </div>
+                  <pre><code id="code-curl-text">curl -X POST "http://localhost:8000/chat" -H "Content-Type: application/json" -d '{"message": "Olá!"}'</code></pre>
+                </div>
+
+                <div class="preview-code-block" id="preview-pure-agno">
+                  <div class="code-header">
+                    <span>Script Agno Python Nativo (pure_agno_agent.py)</span>
+                    <button class="btn-copy-code" data-target="code-pure-agno-text"><i class="fa-regular fa-copy"></i> Copiar</button>
+                  </div>
+                  <pre><code id="code-pure-agno-text">from agno.agent import Agent
+from agno.models.google import Gemini
+
+agent = Agent(name="meu-agente", model=Gemini(id="gemini-2.5-flash"))
+agent.cli_app()</code></pre>
+                </div>
+
+                <div class="preview-code-block" id="preview-docker">
+                  <div class="code-header">
+                    <span>Dockerfile</span>
+                    <button class="btn-copy-code" data-target="code-docker-text"><i class="fa-regular fa-copy"></i> Copiar</button>
+                  </div>
+                  <pre><code id="code-docker-text">FROM python:3.12-slim
+WORKDIR /app
+COPY . .
+RUN pip install -r requirements.txt
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]</code></pre>
+                </div>
+
+                <div class="preview-code-block" id="preview-compose">
+                  <div class="code-header">
+                    <span>docker-compose.yml</span>
+                    <button class="btn-copy-code" data-target="code-compose-text"><i class="fa-regular fa-copy"></i> Copiar</button>
+                  </div>
+                  <pre><code id="code-compose-text">version: '3.8'
+services:
+  agent:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}</code></pre>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- GAVETA LATERAL DO COPILOT -->
+    <aside class="copilot-drawer" id="copilot-drawer">
+      <div class="copilot-header">
+        <div class="copilot-brand">
+          <i class="fa-solid fa-wand-magic-sparkles copilot-icon"></i>
+          <div>
+            <h3>Agent Architect</h3>
+            <span>IA Copilot</span>
+          </div>
+        </div>
+        <button class="btn-close-copilot" id="btn-close-copilot">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="copilot-messages" id="copilot-messages">
+        <div class="copilot-welcome">
+          <i class="fa-solid fa-compass-drafting"></i>
+          <h4>Copilot Architect</h4>
+          <p>Como posso te ajudar a refinar este agente ou criar novas ferramentas?</p>
+        </div>
+      </div>
+
+      <div class="copilot-input-bar">
+        <textarea id="copilot-input" placeholder="Peça ajuda ao Copilot..." rows="2"></textarea>
+        <button class="btn-send-copilot" id="btn-send-copilot">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODAL DE NOVO AGENTE -->
+  <div class="modal-overlay" id="modal-new-agent">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-plus-circle"></i> Criar Novo Agente</h3>
+        <button class="btn-close-modal" id="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="new-agent-name">Nome do Agente (ID)</label>
+          <input type="text" id="new-agent-name" placeholder="ex: suporte-bot" required>
+        </div>
+        <div class="form-group">
+          <label for="new-agent-desc">Descrição Breve</label>
+          <input type="text" id="new-agent-desc" placeholder="Função do agente...">
+        </div>
+        <div class="form-group">
+          <label for="new-agent-prompt">Instrução Inicial (System Prompt)</label>
+          <textarea id="new-agent-prompt" rows="5" placeholder="Você é um assistente especializado em..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
+        <button class="btn-primary" id="btn-submit-new-agent">Criar Rascunho</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE API TOOL -->
+  <div class="modal-overlay" id="modal-api-tool">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-cloud"></i> Adicionar Ferramenta API REST</h3>
+        <button class="btn-close-modal" id="btn-close-api-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="api-tool-name">Nome da Ferramenta</label>
+          <input type="text" id="api-tool-name" placeholder="ex: cotacao-moeda, busca-cep">
+        </div>
+        <div class="form-group">
+          <label for="api-tool-desc">Descrição para o Agente</label>
+          <input type="text" id="api-tool-desc" placeholder="Busca dados na API externa quando solicitado...">
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="api-tool-method">Método HTTP</label>
+            <select id="api-tool-method">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="api-tool-param">Nome do Parâmetro Input</label>
+            <input type="text" id="api-tool-param" value="query">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="api-tool-url">URL da API (use {query} para substituir)</label>
+          <input type="text" id="api-tool-url" placeholder="https://api.example.com/search?q={query}">
+        </div>
+
+        <div class="api-test-panel">
+          <button type="button" class="btn-secondary-sm" id="btn-test-api-endpoint">
+            <i class="fa-solid fa-vial"></i> Testar Conexão com a API
+          </button>
+          <div class="api-test-result hidden" id="api-test-result-box">
+            <pre><code id="api-test-result-text">---</code></pre>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btn-cancel-api-modal">Cancelar</button>
+        <button class="btn-primary" id="btn-submit-api-tool">Adicionar Ferramenta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE VARIÁVEIS DE AMBIENTE (.ENV) -->
+  <div class="modal-overlay" id="modal-env">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-key"></i> Gerenciador de Variáveis (.env)</h3>
+        <button class="btn-close-modal" id="btn-close-env-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="env-inputs-container">
+          <!-- Renderizado dinamicamente pelo JS -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btn-cancel-env-modal">Cancelar</button>
+        <button class="btn-primary" id="btn-save-env-modal">Salvar .env</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
